@@ -69,19 +69,20 @@ test('HackerEarth parser validates event links against the HackerEarth host', ()
   ]);
 });
 
-test('MLH parser validates event links against the MLH events host', () => {
-  const items = parseMlhPayload([
-    'https://events.mlh.io/events/on-host',
-    'https://www.events.mlh.io/events/www-host',
-    'https://evil.com/events.mlh.io/events/in-path',
-    'https://evil.com/redirect?next=events.mlh.io/events/in-query',
-    'https://events.mlh.io@evil.com/events/in-username',
-    'https://events.mlh.io.evil.com/events/suffix-host',
-    'https://user@events.mlh.io/events/with-credentials',
-  ].join('\n'));
+test('MLH parser only builds event URLs on the MLH host', () => {
+  const event = (id: string, slug: string) => ({ id, slug, name: `Event ${id}`, websiteUrl: 'https://evil.com/' });
+  const pageJson = JSON.stringify({
+    props: {
+      upcomingEvents: [
+        event('on-host', 'on-host'),
+        event('in-path', 'evil.com/events/in-path'),
+        event('in-host', '@evil.com'),
+        event('protocol-relative', '//evil.com'),
+        event('traversal', '../../evil'),
+      ],
+    },
+  });
+  const items = parseMlhPayload(`<script data-page="app" type="application/json">${pageJson}</script>`);
 
-  assert.deepEqual(sourceUrls(items), [
-    'https://events.mlh.io/events/on-host',
-    'https://events.mlh.io/events/www-host',
-  ]);
+  assert.deepEqual(sourceUrls(items), ['https://www.mlh.com/events/on-host']);
 });

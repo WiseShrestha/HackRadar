@@ -120,6 +120,16 @@ test('each evidence field independently contributes its configured weight', () =
   }
 });
 
+test('MLH event URLs from the parser count as canonical evidence', () => {
+  const validator = new Validator();
+  const score = (sourceUrl: string) => validator.calculateEvidenceScore(createRaw({ source: 'mlh', sourceUrl })).breakdown.canonicalUrl;
+
+  assert.equal(score('https://www.mlh.com/events/hack-canada-2027'), 3);
+  assert.equal(score('https://www.mlh.com/events/hack-canada-2027/prizes'), 0);
+  assert.equal(score('https://www.mlh.com/seasons/2027/events'), 0);
+  assert.equal(score('https://mlh.io/seasons/2025/events/hack-canada'), 0);
+});
+
 test('invalid, placeholder and incorrectly typed evidence is not counted', () => {
   const validator = new Validator();
   for (const value of ['', '  ', 'N/A', 'unknown', 'TBD', 'Not available', null, {}, []]) {

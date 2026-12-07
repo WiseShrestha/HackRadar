@@ -1,5 +1,5 @@
 import { BaseAdapter } from '../baseAdapter';
-import { mlhConfig } from './config';
+import { mlhConfig, mlhSeasonListingUrl } from './config';
 import { parseMlhPayload } from './parser';
 
 export class MlhAdapter extends BaseAdapter {
@@ -16,7 +16,7 @@ export class MlhAdapter extends BaseAdapter {
   }
 
   protected override listingUrls(): string[] {
-    return [mlhConfig.listingUrl];
+    return [mlhSeasonListingUrl()];
   }
 
   protected override createRawHackathons(payload: unknown): ReturnType<BaseAdapter['createRawHackathons']> {

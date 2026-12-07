@@ -116,7 +116,7 @@ export class Validator {
   // Canonical URL patterns per source - only these patterns are valid event URLs
   private readonly canonicalUrlPatterns: Record<string, RegExp[]> = {
     devpost: [/^https?:\/\/devpost\.com\/software\/[^/]+$/i],
-    mlh: [/^https?:\/\/mlh\.io\/seasons\/[^/]+\/events\/[^/]+$/i],
+    mlh: [/^https?:\/\/(?:www\.)?mlh\.com\/events\/[^/]+$/i],
     devfolio: [/^https?:\/\/devfolio\.co\/hackathons\/[^/]+$/i],
     unstop: [/^https?:\/\/unstop\.com\/hackathons\/[^/]+$/i],
     dorahacks: [/^https?:\/\/dorahacks\.io\/hackathon\/[^/]+$/i],

@@ -1,112 +1,122 @@
+import * as cheerio from 'cheerio';
+
 import type { RawHackathon } from '../../../pipeline/normalizer';
-import { resolveSourceLink } from '../../core/sourceLink';
 
-const MLH_EVENT_PATTERN = /events\.mlh\.io\/events\/[a-z0-9-]+/i;
-const MLH_REJECT_PATTERNS = [
-  /mlh\.io\/assets\//i,
-  /mlh\.io\/static\//i,
-  /mlh\.io\/images\//i,
-  /mlh\.io\/img\//i,
-  /mlh\.io\/css\//i,
-  /mlh\.io\/js\//i,
-  /mlh\.io\/fonts\//i,
-  /mlh\.io\/discord/i,
-  /mlh\.io\/careers/i,
-  /mlh\.io\/sponsor/i,
-  /mlh\.io\/about/i,
-  /mlh\.io\/blog/i,
-  /mlh\.io\/press/i,
-  /mlh\.io\/resources/i,
-  /mlh\.io\/seasons\/?$/i,
-  /mlh\.io\/fellowship/i,
-  /mlh\.io\/prime/i,
-  /\.svg$/i,
-  /\.png$/i,
-  /\.jpg$/i,
-  /\.jpeg$/i,
-  /\.gif$/i,
-  /\.webp$/i,
-  /\.js$/i,
-  /\.css$/i,
-];
+const MLH_EVENT_BASE_URL = 'https://www.mlh.com/events/';
+const MLH_SLUG_PATTERN = /^[a-z0-9_-]+$/i;
 
-function isValidMlhEventUrl(url: string): boolean {
-  if (!resolveSourceLink(url, { baseUrl: 'https://events.mlh.io', domain: 'events.mlh.io' })) {
-    return false;
-  }
-  if (!MLH_EVENT_PATTERN.test(url)) {
-    return false;
-  }
-  for (const pattern of MLH_REJECT_PATTERNS) {
-    if (pattern.test(url)) {
-      return false;
-    }
-  }
-  return true;
-}
+type MlhMode = NonNullable<RawHackathon['mode']>;
 
-function extractTitleFromUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const pathParts = parsed.pathname.split('/').filter(Boolean);
-    const eventSlug = pathParts[pathParts.length - 1];
-    if (eventSlug) {
-      return eventSlug.replace(/-/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
-    }
-  } catch {
-    // ignore
-  }
-  return 'MLH event';
-}
+const MLH_FORMAT_MODES: Record<string, MlhMode> = {
+  physical: 'in_person',
+  digital: 'online',
+  hybrid_physical: 'hybrid',
+  hybrid_digital: 'hybrid',
+};
 
+/**
+ * Parses an MLH season schedule page (https://www.mlh.com/seasons/<season>/events).
+ *
+ * The page renders client-side from Inertia page data embedded as JSON in
+ * `<script data-page="app">`; its `upcomingEvents` and `pastEvents` props hold the events.
+ */
 export function parseMlhPayload(html: string): RawHackathon[] {
-  const matches = Array.from(html.matchAll(/https?:\/\/[^"'\s<>]+/g));
+  const props = readPageProps(html);
+  if (!props) {
+    return [];
+  }
+
+  const entries = [props.upcomingEvents, props.pastEvents].flatMap((list) => (Array.isArray(list) ? list : []));
   const items: RawHackathon[] = [];
   const seen = new Set<string>();
 
-  for (const match of matches) {
-    const url = canonicalizeMlhUrl(match[0].replace(/[.,;)]+$/, ''));
-
-    if (!isValidMlhEventUrl(url) || seen.has(url)) {
+  for (const entry of entries) {
+    const item = mapEventToRawHackathon(entry);
+    if (!item || seen.has(item.sourceId)) {
       continue;
     }
 
-    seen.add(url);
-    const title = extractTitleFromUrl(url);
-    const organizerName = extractOrganizerFromHtml(html);
-
-    items.push({
-      title: title.length > 120 ? title.slice(0, 117) + '...' : title,
-      description: `MLH event: ${title}`,
-      sourceUrl: url,
-      sourceId: url,
-      source: 'mlh',
-      organizerName: organizerName || undefined,
-      rawData: { html: html.slice(0, 1200), url, organizerName },
-    });
+    seen.add(item.sourceId);
+    items.push(item);
   }
 
-  return items.slice(0, 25);
+  return items;
 }
 
-function canonicalizeMlhUrl(url: string): string {
+function readPageProps(html: string): Record<string, unknown> | null {
+  const pageJson = cheerio.load(html)('script[data-page="app"]').first().text();
+  if (!pageJson.trim()) {
+    return null;
+  }
+
   try {
-    const parsed = new URL(url);
-    parsed.hash = '';
-    parsed.search = '';
-    parsed.hostname = parsed.hostname.replace(/^www\./, '').toLowerCase();
-    parsed.pathname = parsed.pathname.replace(/\/+$/, '');
-    return parsed.toString();
+    const page: unknown = JSON.parse(pageJson);
+    const props = isRecord(page) ? page.props : undefined;
+    return isRecord(props) ? props : null;
   } catch {
-    return url;
+    return null;
   }
 }
 
-function extractOrganizerFromHtml(html: string): string {
-  if (/Major League Hacking/i.test(html)) {
-    return 'Major League Hacking';
+function mapEventToRawHackathon(entry: unknown): RawHackathon | null {
+  if (!isRecord(entry)) {
+    return null;
   }
 
-  const organizerMatch = html.match(/(?:hosted by|organized by|organised by|presented by)\s+([^<]{2,80}?)(?=<|$)/i);
-  return organizerMatch?.[1]?.trim() ?? '';
+  const id = text(entry.id);
+  const slug = text(entry.slug);
+  const title = text(entry.name);
+  if (!id || !title || !MLH_SLUG_PATTERN.test(slug)) {
+    return null;
+  }
+
+  const location = text(entry.location);
+  const focus = isRecord(entry.customFields) && Array.isArray(entry.customFields.hackathon_focus)
+    ? entry.customFields.hackathon_focus.map(text).filter(Boolean)
+    : [];
+
+  return {
+    title,
+    description: location ? `MLH event: ${title} in ${location}` : `MLH event: ${title}`,
+    sourceUrl: `${MLH_EVENT_BASE_URL}${slug}`,
+    sourceId: id,
+    source: 'mlh',
+    startDate: parseDate(entry.startsAt),
+    endDate: parseDate(entry.endsAt),
+    locationText: location || undefined,
+    mode: MLH_FORMAT_MODES[text(entry.formatType)],
+    applicationUrl: httpUrl(entry.websiteUrl),
+    imageUrl: httpUrl(entry.logoUrl),
+    organizerName: text(entry.organizationName) || undefined,
+    themeText: focus.length > 0 ? focus.join(', ') : undefined,
+    rawData: { event: entry },
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function text(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function parseDate(value: unknown): Date | undefined {
+  const raw = text(value);
+  if (!raw) {
+    return undefined;
+  }
+
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
+function httpUrl(value: unknown): string | undefined {
+  const raw = text(value);
+  try {
+    const { protocol } = new URL(raw);
+    return protocol === 'http:' || protocol === 'https:' ? raw : undefined;
+  } catch {
+    return undefined;
+  }
 }

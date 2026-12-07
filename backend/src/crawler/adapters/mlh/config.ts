@@ -1,8 +1,21 @@
+/**
+ * MLH seasons run from July to June and are named after the year they end in,
+ * so events in December 2026 belong to the 2027 season.
+ */
+export function mlhSeasonForDate(date: Date): number {
+  const year = date.getUTCFullYear();
+  return date.getUTCMonth() >= 6 ? year + 1 : year;
+}
+
+/** The season schedule page that lists the season's upcoming and past events. */
+export function mlhSeasonListingUrl(date: Date = new Date()): string {
+  return `https://www.mlh.com/seasons/${mlhSeasonForDate(date)}/events`;
+}
+
 export const mlhConfig = {
   id: 'mlh',
   name: 'MLH',
-  baseUrl: 'https://mlh.io',
-  listingUrl: 'https://mlh.io/seasons/2025/events',
+  baseUrl: 'https://www.mlh.com',
   delayMs: 1000,
   concurrency: 1,
   retryAfterMs: 1500,
