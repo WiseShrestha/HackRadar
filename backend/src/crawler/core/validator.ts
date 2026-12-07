@@ -121,7 +121,7 @@ export class Validator {
     unstop: [/^https?:\/\/unstop\.com\/hackathons\/[^/]+$/i],
     dorahacks: [/^https?:\/\/dorahacks\.io\/hackathon\/[^/]+$/i],
     taikai: [/^https?:\/\/taikai\.network\/hackathons\/[^/]+$/i, /^https?:\/\/taikai\.network\/en\/(?:[^/]+\/)?hackathons\/[^/]+(?:\/overview)?$/i],
-    hackerearth: [/^https?:\/\/www\.hackerearth\.com\/challenges\/hackathon\/[^/]+$/i],
+    hackerearth: [/^https?:\/\/www\.hackerearth\.com\/(?:community\/)?challenges\/hackathon\/[^/]+$/i],
     hack2skill: [/^https?:\/\/hack2skill\.com\/hackathon\/[^/]+$/i],
     reskilll: [/^https?:\/\/reskilll\.com\/hackathon\/[^/]+$/i],
     lablab: [/^https?:\/\/lablab\.ai\/event\/[^/]+$/i],

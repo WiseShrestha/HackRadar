@@ -3,62 +3,25 @@ import * as cheerio from 'cheerio';
 import type { RawHackathon } from '../../../pipeline/normalizer';
 import { resolveSourceLink } from '../../core/sourceLink';
 
-const HACKEREARTH_EVENT_PATTERNS = [
-  /hackerearth\.com\/hackathon\/[a-z0-9-]+/i,
-  /hackerearth\.com\/challenge\/[a-z0-9-]+/i,
-  /hackerearth\.com\/competitions\/[a-z0-9-]+/i,
-];
-const HACKEREARTH_REJECT_PATTERNS = [
-  /hackerearth\.com\/login/i,
-  /hackerearth\.com\/signup/i,
-  /hackerearth\.com\/signin/i,
-  /hackerearth\.com\/logout/i,
-  /hackerearth\.com\/register/i,
-  /hackerearth\.com\/competitive/i,
-  /hackerearth\.com\/hiring/i,
-  /hackerearth\.com\/university/i,
-  /hackerearth\.com\/practice/i,
-  /hackerearth\.com\/challenges\/?$/i,
-  /hackerearth\.com\/hackathons\/?$/i,
-  /hackerearth\.com\/competitions\/?$/i,
-  /hackerearth\.com\/assets\//i,
-  /hackerearth\.com\/static\//i,
-  /hackerearth\.com\/images\//i,
-  /hackerearth\.com\/media\//i,
-  /hackerearth\.com\/api\//i,
-  /hackerearth\.com\/blog/i,
-  /hackerearth\.com\/about/i,
-  /hackerearth\.com\/careers/i,
-  /hackerearth\.com\/pricing/i,
-  /hackerearth\.com\/contact/i,
-  /hackerearth\.com\/help/i,
-  /hackerearth\.com\/support/i,
-  /\.svg$/i,
-  /\.png$/i,
-  /\.jpg$/i,
-  /\.jpeg$/i,
-  /\.gif$/i,
-  /\.webp$/i,
-  /\.js$/i,
-  /\.css$/i,
-];
+// HackerEarth event pages live at /challenges/hackathon/<slug>/ and
+// /community/challenges/hackathon/<slug>/. Sub-pages such as /rules/ are not events.
+const HACKEREARTH_EVENT_PATH = /^\/(community\/)?challenges\/hackathon\/([a-z0-9-]+)\/?$/i;
 
-function isValidHackerEarthEventUrl(url: string): boolean {
-  const lowerUrl = url.toLowerCase();
-  const hasValidPattern = HACKEREARTH_EVENT_PATTERNS.some((p) => p.test(lowerUrl));
-  if (!hasValidPattern) {
-    return false;
+/** Returns the canonical event URL for a HackerEarth hackathon link, or null for any other link. */
+function normalizeEventUrl(href: string | undefined): string | null {
+  const resolved = resolveSourceLink(href, { baseUrl: 'https://www.hackerearth.com', domain: 'hackerearth.com' });
+  if (!resolved) {
+    return null;
   }
-  for (const pattern of HACKEREARTH_REJECT_PATTERNS) {
-    if (pattern.test(lowerUrl)) {
-      return false;
-    }
-  }
-  return true;
-}
 
-function normalizeUrl(href: string | undefined): string | null {
-  return resolveSourceLink(href, { baseUrl: 'https://www.hackerearth.com', domain: 'hackerearth.com' });
+  const match = HACKEREARTH_EVENT_PATH.exec(new URL(resolved).pathname);
+  if (!match) {
+    return null;
+  }
+
+  const prefix = match[1] ? 'community/' : '';
+  const slug = (match[2] ?? '').toLowerCase();
+  return `https://www.hackerearth.com/${prefix}challenges/hackathon/${slug}/`;
 }
 
 export function parseHackerEarthPayload(html: string): RawHackathon[] {
@@ -69,9 +32,9 @@ export function parseHackerEarthPayload(html: string): RawHackathon[] {
   $('a[href]').each((_, element) => {
     const href = $(element).attr('href');
     const title = $(element).text().trim() || $(element).attr('aria-label') || '';
-    const normalizedUrl = normalizeUrl(href);
+    const normalizedUrl = normalizeEventUrl(href);
 
-    if (!normalizedUrl || !isValidHackerEarthEventUrl(normalizedUrl)) {
+    if (!normalizedUrl) {
       return;
     }
 

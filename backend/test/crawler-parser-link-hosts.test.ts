@@ -53,19 +53,19 @@ test('Hack2Skill parser validates HTML event links against the Hack2Skill host',
 
 test('HackerEarth parser validates event links against the HackerEarth host', () => {
   const items = parseHackerEarthPayload(links([
-    'https://www.hackerearth.com/hackathon/www-host',
-    'https://hackerearth.com/hackathon/apex-host',
-    '/challenge/relative',
-    'https://evil.com/hackerearth.com/hackathon/in-path',
-    'https://evil.com/x?next=hackerearth.com/hackathon/in-query',
-    'https://www.hackerearth.com@evil.com/hackathon/in-username',
-    'https://hackerearth.com.evil.com/hackathon/suffix-host',
+    'https://www.hackerearth.com/challenges/hackathon/www-host/',
+    'https://hackerearth.com/challenges/hackathon/apex-host/',
+    '/challenges/hackathon/relative/',
+    'https://evil.com/hackerearth.com/challenges/hackathon/in-path/',
+    'https://evil.com/x?next=hackerearth.com/challenges/hackathon/in-query/',
+    'https://www.hackerearth.com@evil.com/challenges/hackathon/in-username/',
+    'https://hackerearth.com.evil.com/challenges/hackathon/suffix-host/',
   ], 'Challenge'));
 
   assert.deepEqual(sourceUrls(items), [
-    'https://www.hackerearth.com/hackathon/www-host',
-    'https://hackerearth.com/hackathon/apex-host',
-    'https://www.hackerearth.com/challenge/relative',
+    'https://www.hackerearth.com/challenges/hackathon/www-host/',
+    'https://www.hackerearth.com/challenges/hackathon/apex-host/',
+    'https://www.hackerearth.com/challenges/hackathon/relative/',
   ]);
 });
 

@@ -204,3 +204,22 @@ test('preserves URL-path navigation detection for legitimate event titles', () =
   }));
   assert.ok(issues.some((issue) => issue.reason === 'navigation/directory page pattern'));
 });
+
+test('HackerEarth hackathon URLs from the parser count as canonical evidence', () => {
+  const validator = new Validator();
+  for (const sourceUrl of [
+    'https://www.hackerearth.com/challenges/hackathon/open-source-week/',
+    'https://www.hackerearth.com/community/challenges/hackathon/ml-cup/',
+  ]) {
+    const result = validator.calculateEvidenceScore(createRaw({ source: 'hackerearth', sourceUrl }));
+    assert.equal(result.breakdown.canonicalUrl, 3, sourceUrl);
+  }
+  for (const sourceUrl of [
+    'https://www.hackerearth.com/hackathon/open-source-week',
+    'https://www.hackerearth.com/challenges/hackathon/open-source-week/rules/',
+    'https://www.hackerearth.com/challenges/competitive/coding-cup/',
+  ]) {
+    const result = validator.calculateEvidenceScore(createRaw({ source: 'hackerearth', sourceUrl }));
+    assert.equal(result.breakdown.canonicalUrl, 0, sourceUrl);
+  }
+});

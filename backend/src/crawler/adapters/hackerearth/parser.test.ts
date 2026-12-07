@@ -8,32 +8,33 @@ const LISTING_FIXTURE = `
     <a href="/login">Log in</a>
     <a href="https://www.hackerearth.com/signup">Sign up</a>
     <a href="/challenges/">Challenges</a>
-    <a href="/hackathons/">Hackathons</a>
-    <a href="/competitions">Competitions</a>
+    <a href="/challenges/hackathon/">Hackathons</a>
+    <a href="/community/challenges/hackathon/">Community hackathons</a>
     <a href="/practice/">Practice</a>
     <a href="/blog/hackathon-tips">Blog</a>
     <a href="javascript:void(0)">Menu</a>
     <a href="mailto:support@hackerearth.com">Support</a>
   </header>
   <section>
-    <a href="https://www.hackerearth.com/hackathon/climate-code">Climate Code Hackathon</a>
-    <a href="/challenge/data-sprint">Data Sprint</a>
-    <a href="/competitions/ml-cup" aria-label="ML Cup"></a>
-    <a href="/hackathon/climate-code">Climate Code Hackathon duplicate</a>
-    <a href="/hackathon/banner.png">Banner</a>
-    <a href="https://example.com/hackathon/elsewhere">Elsewhere</a>
+    <a href="https://www.hackerearth.com/challenges/hackathon/climate-code-2027/">Climate Code Hackathon</a>
+    <a href="/challenges/hackathon/data-sprint">Data Sprint</a>
+    <a href="/community/challenges/hackathon/ml-cup/" aria-label="ML Cup"></a>
+    <a href="/challenges/hackathon/climate-code-2027/">Climate Code Hackathon duplicate</a>
+    <a href="/challenges/hackathon/banner.png">Banner</a>
+    <a href="/challenges/competitive/coding-cup/">Coding Cup</a>
+    <a href="https://example.com/challenges/hackathon/elsewhere/">Elsewhere</a>
   </section>
 `;
 
-test('HackerEarth parser extracts hackathon, challenge and competition links', () => {
+test('HackerEarth parser extracts hackathon links in the current URL format', () => {
   const items = parseHackerEarthPayload(LISTING_FIXTURE);
 
   assert.deepEqual(
     items.map((item) => [item.title, item.sourceUrl]),
     [
-      ['Climate Code Hackathon', 'https://www.hackerearth.com/hackathon/climate-code'],
-      ['Data Sprint', 'https://www.hackerearth.com/challenge/data-sprint'],
-      ['ML Cup', 'https://www.hackerearth.com/competitions/ml-cup'],
+      ['Climate Code Hackathon', 'https://www.hackerearth.com/challenges/hackathon/climate-code-2027/'],
+      ['Data Sprint', 'https://www.hackerearth.com/challenges/hackathon/data-sprint/'],
+      ['ML Cup', 'https://www.hackerearth.com/community/challenges/hackathon/ml-cup/'],
     ],
   );
 
@@ -45,38 +46,56 @@ test('HackerEarth parser extracts hackathon, challenge and competition links', (
   }
 });
 
-test('HackerEarth parser rejects navigation, auth, listing, asset and off-site links', () => {
+test('HackerEarth parser rejects navigation, listing, asset, competitive and off-site links', () => {
   const urls = parseHackerEarthPayload(LISTING_FIXTURE).map((item) => item.sourceUrl);
 
   for (const rejected of [
     'https://www.hackerearth.com/login',
     'https://www.hackerearth.com/signup',
     'https://www.hackerearth.com/challenges/',
-    'https://www.hackerearth.com/hackathons/',
-    'https://www.hackerearth.com/competitions',
+    'https://www.hackerearth.com/challenges/hackathon/',
+    'https://www.hackerearth.com/community/challenges/hackathon/',
     'https://www.hackerearth.com/practice/',
     'https://www.hackerearth.com/blog/hackathon-tips',
-    'https://www.hackerearth.com/hackathon/banner.png',
-    'https://example.com/hackathon/elsewhere',
+    'https://www.hackerearth.com/challenges/hackathon/banner.png',
+    'https://www.hackerearth.com/challenges/competitive/coding-cup/',
+    'https://example.com/challenges/hackathon/elsewhere/',
   ]) {
     assert.equal(urls.includes(rejected), false, `${rejected} should be rejected`);
   }
 });
 
-test('HackerEarth parser deduplicates relative and absolute forms of the same link', () => {
+test('HackerEarth parser canonicalizes host, trailing slash, query and fragment variants', () => {
   const items = parseHackerEarthPayload(`
-    <a href="/hackathon/open-source-week">Open Source Week</a>
-    <a href="https://www.hackerearth.com/hackathon/open-source-week">Open Source Week again</a>
+    <a href="/challenges/hackathon/open-source-week/">Open Source Week</a>
+    <a href="https://www.hackerearth.com/challenges/hackathon/open-source-week">Open Source Week again</a>
+    <a href="https://hackerearth.com/challenges/hackathon/open-source-week/?utm_source=mail">Tracked</a>
+    <a href="/challenges/hackathon/open-source-week/#prizes">Prizes</a>
+    <a href="/Challenges/Hackathon/Open-Source-Week/">Mixed case</a>
   `);
 
   assert.equal(items.length, 1);
   assert.equal(items[0]?.title, 'Open Source Week');
+  assert.equal(items[0]?.sourceUrl, 'https://www.hackerearth.com/challenges/hackathon/open-source-week/');
+});
+
+test('HackerEarth parser ignores links to sub-pages of an event', () => {
+  const items = parseHackerEarthPayload(`
+    <a href="/challenges/hackathon/hackbenchers-4/rules/">Rules</a>
+    <a href="/challenges/hackathon/hackbenchers-4/custom-tab/hackathon-guide/">Guide</a>
+    <a href="/challenges/hackathon/hackbenchers-4/">Hackbenchers #4</a>
+  `);
+
+  assert.deepEqual(
+    items.map((item) => [item.title, item.sourceUrl]),
+    [['Hackbenchers #4', 'https://www.hackerearth.com/challenges/hackathon/hackbenchers-4/']],
+  );
 });
 
 test('HackerEarth parser uses a fallback title and truncates long titles', () => {
   const [untitled, long] = parseHackerEarthPayload(`
-    <a href="/challenge/untitled"></a>
-    <a href="/challenge/long">${'Long challenge name '.repeat(10)}</a>
+    <a href="/challenges/hackathon/untitled/"></a>
+    <a href="/challenges/hackathon/long/">${'Long challenge name '.repeat(10)}</a>
   `);
 
   assert.equal(untitled?.title, 'HackerEarth challenge');
@@ -90,7 +109,7 @@ test('HackerEarth parser returns no events for empty or link-free input', () => 
 });
 
 test('HackerEarth parser caps results at 25 events', () => {
-  const html = Array.from({ length: 30 }, (_, index) => `<a href="/hackathon/event-${index}">Event ${index}</a>`).join('');
+  const html = Array.from({ length: 30 }, (_, index) => `<a href="/challenges/hackathon/event-${index}/">Event ${index}</a>`).join('');
 
   assert.equal(parseHackerEarthPayload(html).length, 25);
 });
